@@ -10,6 +10,10 @@ const userRoutes = require("./src/routes/userRoutes");
 const messageRoutes = require("./src/routes/messageRoutes");
 const chatSocket = require("./src/sockets/chatSocket");
 const urlRoutes = require("./src/routes/urlRoutes");
+const friendRoutes = require("./src/routes/friendRoutes");
+
+
+
 
 dotenv.config();
 connectDB();
@@ -24,6 +28,10 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/messages", messageRoutes);
 app.use("/u", urlRoutes);
+app.use("/api/friends", friendRoutes);
+app.use("/api/users", userRoutes);
+
+
 
 
 const io = new Server(server, {

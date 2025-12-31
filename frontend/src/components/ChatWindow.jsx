@@ -6,7 +6,7 @@ export default function ChatWindow({ socket, selectedUser, myId }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
 
-  // ✅ typing indicator states
+  // Typing indicator
   const [isTyping, setIsTyping] = useState(false);
   const typingTimeoutRef = useRef(null);
 
@@ -15,35 +15,48 @@ export default function ChatWindow({ socket, selectedUser, myId }) {
   /* ---------------- LOAD MESSAGES ---------------- */
   useEffect(() => {
     if (!selectedUser) return;
-    getMessages(selectedUser._id).then((res) => setMessages(res.data));
+
+    setMessages([]); // reset when switching users
+
+    getMessages(selectedUser._id)
+      .then((res) => setMessages(res.data))
+      .catch(() => setMessages([]));
   }, [selectedUser]);
 
   /* ---------------- SOCKET LISTENERS ---------------- */
   useEffect(() => {
-    if (!socket) return;
+    if (!socket || !selectedUser) return;
 
     const receiveMessageHandler = (msg) => {
       setMessages((prev) => [...prev, msg]);
     };
 
     const typingHandler = ({ senderId }) => {
-      if (senderId === selectedUser?._id) {
+      if (senderId === selectedUser._id) {
         setIsTyping(true);
       }
     };
 
-    const stopTypingHandler = () => {
-      setIsTyping(false);
+    const stopTypingHandler = ({ senderId }) => {
+      if (senderId === selectedUser._id) {
+        setIsTyping(false);
+      }
+    };
+
+    const chatErrorHandler = (data) => {
+      alert(data.error);
     };
 
     socket.on("receive_message", receiveMessageHandler);
     socket.on("typing", typingHandler);
     socket.on("stop_typing", stopTypingHandler);
+    socket.on("chat_error", chatErrorHandler);
 
     return () => {
       socket.off("receive_message", receiveMessageHandler);
       socket.off("typing", typingHandler);
       socket.off("stop_typing", stopTypingHandler);
+      socket.off("chat_error", chatErrorHandler);
     };
   }, [socket, selectedUser]);
 
@@ -54,7 +67,7 @@ export default function ChatWindow({ socket, selectedUser, myId }) {
 
   /* ---------------- SEND MESSAGE ---------------- */
   const sendMessage = () => {
-    if (!text.trim()) return;
+    if (!text.trim() || !selectedUser) return;
 
     socket.emit("send_message", {
       senderId: myId,
@@ -70,7 +83,7 @@ export default function ChatWindow({ socket, selectedUser, myId }) {
     setText("");
   };
 
-  /* ---------------- HANDLE INPUT CHANGE ---------------- */
+  /* ---------------- INPUT CHANGE ---------------- */
   const handleChange = (e) => {
     setText(e.target.value);
 
@@ -90,7 +103,7 @@ export default function ChatWindow({ socket, selectedUser, myId }) {
 
   /* ---------------- ENTER KEY ---------------- */
   const handleKeyDown = (e) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
     }
@@ -117,13 +130,12 @@ export default function ChatWindow({ socket, selectedUser, myId }) {
       <div className="flex-1 overflow-y-auto p-4 space-y-2">
         {messages.map((msg, i) => (
           <MessageBubble
-            key={i}
+            key={msg._id || i}
             msg={msg}
             mine={msg.senderId === myId}
           />
         ))}
 
-        {/* Typing Indicator */}
         {isTyping && (
           <p className="text-sm text-gray-500 italic">
             {selectedUser.username} is typing...
